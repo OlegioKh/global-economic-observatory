@@ -2,7 +2,7 @@
 __pycache__/
 *.py[cod]
 .venv/
-venv/
+*.pyc
 
 # Environment variables
 .env
@@ -27,3 +27,7 @@ data/processed/*
 # OS
 .DS_Store
 Thumbs.db
+
+# Node.js
+node_modules/
+dist/
