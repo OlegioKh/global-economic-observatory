@@ -1,12 +1,14 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import GlobalGdpRanking from "./components/GlobalGdpRanking";
+import ShareOfWorldGDP from "./components/ShareOfWorldGDP";
+import RealGdpIndex from "./components/RealGdpIndex";
 import ReactECharts from "echarts-for-react";
 import {
   Activity,
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
-  ChevronDown,
   Globe2,
   LayoutDashboard,
   LineChart,
@@ -14,7 +16,6 @@ import {
   Search,
   Settings,
   Sun,
-  TrendingUp,
   Wallet,
 } from "lucide-react";
 
@@ -45,7 +46,7 @@ const countries = [
 type Language = "en" | "uk";
 type Theme = "light" | "dark";
 type RankingPeriod = "1Y" | "5Y" | "10Y" | "30Y";
-type ChartPeriod = "5Y" | "10Y" | "30Y";
+type ChartPeriod = RankingPeriod;
 
 const countryNames: Record<string, { en: string; uk: string }> = {
   USA: { en: "United States", uk: "США" },
@@ -90,21 +91,22 @@ const translations = {
     dataCoverage: "DATA COVERAGE",
     countries: "COUNTRIES",
     acrossContinents: "Across 5 continents",
-    trackedGrowth: "TRACKED ECONOMIES GDP GROWTH",
-    aggregatePending: "Aggregate calculation pending",
-    indicatorsCount: "INDICATORS",
-    worldBankIndicators: "World Bank indicators",
+    indicatorsCount: "KEY ECONOMIC INDICATORS",
+    indicatorDescriptions: [
+      { name: "Nominal GDP", description: "The total value of goods and services produced, in US dollars." },
+      { name: "Real GDP growth", description: "How much economic output changes after adjusting for inflation." },
+      { name: "Real GDP", description: "The size of the economy measured at comparable prices." },
+      { name: "Population", description: "The number of people living in the country." },
+    ],
     dataPeriod: "DATA PERIOD",
-    years: "YRS",
-    chartQuestion:
-      "WHICH COUNTRIES SHOW THE STRONGEST REAL GDP DYNAMICS?",
+    years: "years of data",
+    chartQuestion: "HOW HAS REAL GDP CHANGED OVER TIME?",
     annualRealGdpGrowth: "Annual Real GDP Growth",
-    chartDescription:
-      "Annual percentage change in real GDP · Selected country",
+    averageGrowthLabel: (period: ChartPeriod, year: number) => period === "1Y" ? `Annual growth · ${year}` : `Average annual growth · ${period}` ,
     fiveYears: "5 Years",
     tenYears: "10 Years",
     thirtyYears: "30 Years",
-    annualPercent: "Annual %",
+    annualPercent: "Annual change, %",
     realGdpGrowth: "Real GDP Growth",
     loadingChart: "Loading chart data...",
     source: "Source: World Bank - World Development Indicators",
@@ -117,22 +119,19 @@ const translations = {
     performanceQuestion: "HOW DO THE 15 ECONOMIES COMPARE?",
     performanceTitle: "Economic Performance by Country",
     performanceDescription:
-      "Real GDP growth across four time horizons, GDP per capita (PPP) and population",
+      "Real GDP growth over different periods and population",
     rank: "RANK",
     country: "COUNTRY",
-    gdpPerCapita: "GDP PER CAPITA (PPP)",
+    gdpPerCapita: "GDP PER PERSON (INTL $ 2021)",
     population: "POPULATION",
     year: "YEAR",
-    oneYear: "1Y",
-    fiveYearCagr: "5Y CAGR",
-    tenYearCagr: "10Y CAGR",
-    thirtyYearCagr: "30Y CAGR",
+    fiveYearCagr: "5Y average",
+    tenYearCagr: "10Y average",
+    thirtyYearCagr: "30Y average",
     rankingBy: "RANKING PERIOD",
-    latestAnnualGrowth: "Latest annual GDP growth",
-    cagrExplanation:
-      "CAGR = compound annual growth rate, calculated using real GDP at constant 2015 US dollars.",
-    tableNote:
-      "1Y shows annual real GDP growth for the latest available year. 5Y, 10Y and 30Y show compound annual growth rates (CAGR) calculated from real GDP at constant 2015 US dollars. GDP per capita is measured in constant 2021 international dollars (PPP).",
+    latestAnnualGrowth: (year: number) => `Real GDP growth in ${year} compared with ${year - 1}`,
+    cagrExplanation: "Average annual change in the size of the economy over the selected period, adjusted for inflation.",
+    tableNote: "Growth rates show the average annual change in the economy after adjusting for inflation. Population is the number of residents.",
     noData: "N/A",
     footer: "BUILT FOR ECONOMIC RESEARCH & ANALYSIS",
     languageEnglish: "English",
@@ -142,12 +141,12 @@ const translations = {
     themeAutomatic: "Automatic theme based on local time",
     themeManual: "Manual theme selection",
     dataError: "Data error",
-    latestYearLabel: (year: number) => `1Y (${year})`,
+    latestYearLabel: (year: number) => `${year}` ,
     chartPeriodFooter: (period: ChartPeriod, count: number) =>
       `${period} · ${count} ANNUAL OBSERVATIONS`,
     thirtyYearFooter: (start: number, end: number, count: number) =>
       `${start}–${end} · ${count} OBSERVATIONS`,
-    rankedBy: (period: RankingPeriod) => `RANKED BY ${period} REAL GDP GROWTH`,
+    rankedBy: (period: string) => `AVERAGE REAL GDP GROWTH · ${period}`,
     languageLabel: "LANGUAGE",
     themeLabel: "THEME",
   },
@@ -175,17 +174,18 @@ const translations = {
     dataCoverage: "ОХОПЛЕННЯ ДАНИХ",
     countries: "КРАЇН",
     acrossContinents: "На 5 континентах",
-    trackedGrowth: "ЗРОСТАННЯ ВВП ДОСЛІДЖУВАНИХ КРАЇН",
-    aggregatePending: "Розрахунок сукупного показника ще не виконано",
-    indicatorsCount: "ІНДИКАТОРИ",
-    worldBankIndicators: "Індикатори Світового банку",
+    indicatorsCount: "ОСНОВНІ ЕКОНОМІЧНІ ПОКАЗНИКИ",
+    indicatorDescriptions: [
+      { name: "Номінальний ВВП", description: "Загальна вартість вироблених товарів і послуг у доларах США." },
+      { name: "Реальне зростання ВВП", description: "Зміна обсягу економіки з урахуванням інфляції." },
+      { name: "Реальний ВВП", description: "Розмір економіки в цінах, які можна порівнювати між роками." },
+      { name: "Населення", description: "Кількість жителів країни." },
+    ],
     dataPeriod: "ПЕРІОД ДАНИХ",
-    years: "РОКІВ",
-    chartQuestion:
-      "ЯКІ КРАЇНИ ДЕМОНСТРУЮТЬ НАЙСИЛЬНІШУ ДИНАМІКУ РЕАЛЬНОГО ВВП?",
+    years: "років даних",
+    chartQuestion: "ЯК ЗМІНЮВАВСЯ РЕАЛЬНИЙ ВВП ЗА РОКАМИ?",
     annualRealGdpGrowth: "Річна динаміка реального ВВП",
-    chartDescription:
-      "Річна зміна реального ВВП у відсотках · Обрана країна",
+    averageGrowthLabel: (period: ChartPeriod, year: number) => period === "1Y" ? `Річне зростання · ${year}` : `Середньорічне зростання · ${period === "5Y" ? "5 років" : period === "10Y" ? "10 років" : "30 років"}` ,
     fiveYears: "5 років",
     tenYears: "10 років",
     thirtyYears: "30 років",
@@ -202,22 +202,19 @@ const translations = {
     performanceQuestion: "ЯК СПІВВІДНОСЯТЬСЯ ПОКАЗНИКИ 15 ЕКОНОМІК?",
     performanceTitle: "Економічні показники за країнами",
     performanceDescription:
-      "Зростання реального ВВП за чотирма періодами, ВВП на душу населення (ПКС) та населення",
+      "Зростання реального ВВП за різні періоди та чисельність населення",
     rank: "МІСЦЕ",
     country: "КРАЇНА",
-    gdpPerCapita: "ВВП НА ДУШУ (ПКС)",
+    gdpPerCapita: "ВВП НА ОСОБУ (МІЖН. $ 2021)",
     population: "НАСЕЛЕННЯ",
     year: "РІК",
-    oneYear: "1Р",
-    fiveYearCagr: "5Р CAGR",
-    tenYearCagr: "10Р CAGR",
-    thirtyYearCagr: "30Р CAGR",
+    fiveYearCagr: "5 років",
+    tenYearCagr: "10 років",
+    thirtyYearCagr: "30 років",
     rankingBy: "ПЕРІОД РЕЙТИНГУ",
-    latestAnnualGrowth: "Останній річний темп зростання ВВП",
-    cagrExplanation:
-      "CAGR — середньорічний складний темп зростання, розрахований за реальним ВВП у постійних цінах 2015 року.",
-    tableNote:
-      "1Р показує річну зміну реального ВВП за останній доступний рік. 5Р, 10Р і 30Р — середньорічні складні темпи зростання (CAGR), розраховані за реальним ВВП у постійних цінах 2015 року. ВВП на душу населення вимірюється в міжнародних доларах 2021 року за ПКС.",
+    latestAnnualGrowth: (year: number) => `Зміна реального ВВП у ${year} році порівняно з ${year - 1} роком`,
+    cagrExplanation: "Середньорічна зміна обсягу економіки за вибраний період з урахуванням інфляції.",
+    tableNote: "Темпи зростання показують середню річну зміну економіки з урахуванням інфляції. Населення — кількість жителів країни.",
     noData: "Н/Д",
     footer: "СТВОРЕНО ДЛЯ ЕКОНОМІЧНИХ ДОСЛІДЖЕНЬ ТА АНАЛІЗУ",
     languageEnglish: "Англійська",
@@ -227,13 +224,13 @@ const translations = {
     themeAutomatic: "Автоматична тема за місцевим часом",
     themeManual: "Ручний вибір теми",
     dataError: "Помилка даних",
-    latestYearLabel: (year: number) => `1Р (${year})`,
+    latestYearLabel: (year: number) => `${year}`,
     chartPeriodFooter: (period: ChartPeriod, count: number) =>
       `${period} · ${count} РІЧНИХ СПОСТЕРЕЖЕНЬ`,
     thirtyYearFooter: (start: number, end: number, count: number) =>
       `${start}–${end} · ${count} СПОСТЕРЕЖЕНЬ`,
-    rankedBy: (period: RankingPeriod) =>
-      `РЕЙТИНГ ЗА ЗРОСТАННЯМ РЕАЛЬНОГО ВВП · ${period}`,
+    rankedBy: (period: string) =>
+      `СЕРЕДНЬОРІЧНЕ ЗРОСТАННЯ РЕАЛЬНОГО ВВП · ${period}`,
     languageLabel: "МОВА",
     themeLabel: "ТЕМА",
   },
@@ -316,9 +313,8 @@ interface CountryRankingRow {
 
 function App() {
   const [selectedCountry, setSelectedCountry] = useState("USA");
-  const [chartPeriod, setChartPeriod] = useState<ChartPeriod>("10Y");
-  const [rankingPeriod, setRankingPeriod] =
-    useState<RankingPeriod>("1Y");
+  const [rankingPeriod, setRankingPeriod] = useState<RankingPeriod>("10Y");
+  const chartPeriod = rankingPeriod;
   const [search, setSearch] = useState("");
 
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
@@ -528,20 +524,32 @@ function App() {
 
   const latestData = countryYearMap.get(selectedCountry)?.get(latestYear);
 
-  const chartData = useMemo(() => {
-    let selectedRows = countryData;
+  const chartPeriodYears = chartPeriod === "1Y" ? 1 : Number(chartPeriod.slice(0, -1));
+  const chartPeriodStartYear = latestYear - chartPeriodYears;
+  const chartPeriodStartData = countryYearMap
+    .get(selectedCountry)
+    ?.get(chartPeriodStartYear);
 
-    if (chartPeriod === "5Y") {
-      selectedRows = countryData.slice(-5);
-    } else if (chartPeriod === "10Y") {
-      selectedRows = countryData.slice(-10);
-    }
+  const chartPeriodAverageGrowth = chartPeriod === "1Y"
+    ? latestData?.gdp_growth_pct ?? null
+    : chartPeriodStartData && latestData
+      ? calculateCagr(
+          chartPeriodStartData.gdp_constant_2015_usd,
+          latestData.gdp_constant_2015_usd,
+          chartPeriodYears
+        )
+      : null;
+
+  const chartData = useMemo(() => {
+    const selectedRows = countryData.filter(
+      (item) => item.year > chartPeriodStartYear && item.year <= latestYear,
+    );
 
     return {
       years: selectedRows.map((item) => String(item.year)),
       values: selectedRows.map((item) => item.gdp_growth_pct),
     };
-  }, [countryData, chartPeriod]);
+  }, [countryData, chartPeriodStartYear, latestYear]);
 
   const selectedCountryInfo = countries.find(
     (item) => item.code === selectedCountry
@@ -659,24 +667,24 @@ function App() {
   );
 
   const chartFooter = useMemo(() => {
-    if (chartPeriod === "30Y") {
-      return t.thirtyYearFooter(
-        chartData.years[0] ? Number(chartData.years[0]) : earliestYear,
-        chartData.years[chartData.years.length - 1]
-          ? Number(chartData.years[chartData.years.length - 1])
-          : latestYear,
-        chartData.years.length
-      );
-    }
+    const firstDisplayedYear = chartData.years[0]
+      ? Number(chartData.years[0])
+      : latestYear;
+    const lastDisplayedYear = chartData.years[chartData.years.length - 1]
+      ? Number(chartData.years[chartData.years.length - 1])
+      : latestYear;
+    const observationsLabel = language === "uk"
+      ? "РІЧНИХ СПОСТЕРЕЖЕНЬ"
+      : "ANNUAL OBSERVATIONS";
 
-    return t.chartPeriodFooter(chartPeriod, chartData.years.length);
-  }, [chartPeriod, chartData.years, earliestYear, latestYear, t]);
+    return `${firstDisplayedYear}–${lastDisplayedYear} · ${chartData.years.length} ${observationsLabel}`;
+  }, [chartData.years, latestYear, language]);
 
   const periodOptions: { value: RankingPeriod; label: string }[] = [
-    { value: "1Y", label: t.latestYearLabel(latestYear) },
-    { value: "5Y", label: "5Y" },
-    { value: "10Y", label: "10Y" },
-    { value: "30Y", label: "30Y" },
+    { value: "1Y", label: String(latestYear) },
+    { value: "5Y", label: t.fiveYears },
+    { value: "10Y", label: t.tenYears },
+    { value: "30Y", label: t.thirtyYears },
   ];
 
   return (
@@ -819,32 +827,33 @@ function App() {
             </div>
           </section>
 
-          <section className="stats-grid">
+          <section className="stats-grid overview-summary-grid">
             <StatCard
-              title={t.countries === "КРАЇН" ? "КРАЇНИ В ОХОПЛЕННІ" : "COUNTRIES TRACKED"}
+              title={language === "en" ? "COUNTRIES COVERED" : "КРАЇНИ В ОГЛЯДІ"}
               value="15"
               detail={t.acrossContinents}
               icon={<Globe2 />}
             />
 
-            <StatCard
-              title={t.trackedGrowth}
-              value="—"
-              detail={t.aggregatePending}
-              icon={<TrendingUp />}
-            />
-
-            <StatCard
-              title={t.indicatorsCount}
-              value="5"
-              detail={t.worldBankIndicators}
-              icon={<Activity />}
-            />
+            <div className="panel stat-card indicators-card">
+              <div className="stat-top">
+                <span>{t.indicatorsCount}</span>
+                <div className="stat-icon"><Activity /></div>
+              </div>
+              <ul className="indicator-list">
+                {t.indicatorDescriptions.map((item) => (
+                  <li key={item.name}>
+                    <strong>{item.name}</strong>
+                    <span>{item.description}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
             <StatCard
               title={t.dataPeriod}
-              value={`${latestYear - earliestYear + 1} ${t.years}`}
-              detail={`${earliestYear} — ${latestYear}`}
+              value={`${earliestYear}–${latestYear}`}
+              detail={`${latestYear - earliestYear + 1} ${t.years}`}
               icon={<Wallet />}
             />
           </section>
@@ -855,7 +864,6 @@ function App() {
                 <div>
                   <div className="panel-kicker">{t.chartQuestion}</div>
                   <h2>{t.annualRealGdpGrowth}</h2>
-                  <p>{t.chartDescription}</p>
                 </div>
 
                 <div className="chart-controls">
@@ -874,17 +882,17 @@ function App() {
                       ))}
                     </select>
 
-                    <ChevronDown size={14} />
                   </div>
 
                   <select
                     className="period-select"
-                    value={chartPeriod}
+                    value={rankingPeriod}
                     onChange={(e) =>
-                      setChartPeriod(e.target.value as ChartPeriod)
+                      setRankingPeriod(e.target.value as RankingPeriod)
                     }
                     aria-label="Chart period"
                   >
+                    <option value="1Y">{latestYear}</option>
                     <option value="5Y">{t.fiveYears}</option>
                     <option value="10Y">{t.tenYears}</option>
                     <option value="30Y">{t.thirtyYears}</option>
@@ -893,26 +901,34 @@ function App() {
               </div>
 
               <div className="chart-summary">
-                <div className="chart-value">
-                  {latestData
-                    ? latestData.gdp_growth_pct.toFixed(1)
-                    : "—"}
-                  <span>%</span>
+                <div>
+                  <div className="ranking-period-label">
+                    {t.averageGrowthLabel(chartPeriod, latestYear)}
+                  </div>
+                  <div className="chart-value">
+                    {chartPeriodAverageGrowth === null
+                      ? "—"
+                      : `${chartPeriodAverageGrowth > 0 ? "+" : ""}${chartPeriodAverageGrowth.toFixed(1)}`}
+                    <span>%</span>
+                  </div>
                 </div>
 
                 <div
-                  className={
-                    latestData && latestData.gdp_growth_pct < 0
-                      ? "change negative-text"
-                      : "change positive-text"
-                  }
+                  className={`change ${
+                    chartPeriodAverageGrowth === null
+                      ? "neutral-text"
+                      : chartPeriodAverageGrowth < 0
+                        ? "negative-text"
+                        : "positive-text"
+                  }`}
                 >
-                  {latestData && latestData.gdp_growth_pct < 0 ? (
-                    <ArrowDownRight size={16} />
-                  ) : (
-                    <ArrowUpRight size={16} />
-                  )}
-                  {latestData ? `${t.year} ${latestData.year}` : t.loading}
+                  {chartPeriodAverageGrowth !== null &&
+                    (chartPeriodAverageGrowth < 0 ? (
+                      <ArrowDownRight size={16} />
+                    ) : (
+                      <ArrowUpRight size={16} />
+                    ))}
+                  {chartPeriodStartYear}–{latestYear}
                 </div>
               </div>
 
@@ -941,11 +957,6 @@ function App() {
                 <div>
                   <div className="panel-kicker">{t.countryQuestion}</div>
                   <h2>{t.growthRanking}</h2>
-                  <p>
-                    {rankingPeriod === "1Y"
-                      ? t.latestAnnualGrowth
-                      : t.cagrExplanation}
-                  </p>
                 </div>
                 <span className="count-badge">{filteredCountries.length}</span>
               </div>
@@ -1014,10 +1025,34 @@ function App() {
               </div>
 
               <div className="panel-footer">
-                {t.rankedBy(rankingPeriod)}
+                {t.rankedBy(rankingPeriod === "1Y" ? String(latestYear) : rankingPeriod)}
               </div>
             </div>
           </section>
+
+          {economicData && (
+            <GlobalGdpRanking
+              data={economicData}
+              language={language}
+              theme={theme}
+            />
+          )}
+
+          {economicData && (
+            <ShareOfWorldGDP
+              data={economicData}
+              language={language}
+              theme={theme}
+            />
+          )}
+
+          {economicData && (
+            <RealGdpIndex
+              data={economicData}
+              language={language}
+              theme={theme}
+            />
+          )}
 
           <section className="panel table-panel" id="comparison">
             <div className="panel-header">
@@ -1043,14 +1078,10 @@ function App() {
                   <tr>
                     <th>{t.rank}</th>
                     <th>{t.country}</th>
-                    <th className="growth-heading">
-                      <span>{t.oneYear}</span>
-                      <small>{latestYear}</small>
-                    </th>
+                    <th className="growth-heading">{latestYear}</th>
                     <th>{t.fiveYearCagr}</th>
                     <th>{t.tenYearCagr}</th>
                     <th>{t.thirtyYearCagr}</th>
-                    <th>{t.gdpPerCapita}</th>
                     <th>{t.population}</th>
                   </tr>
                 </thead>
@@ -1107,14 +1138,6 @@ function App() {
 
                         <td className="numeric-cell">
                           {row
-                            ? `$${Math.round(
-                                row.gdp_per_capita_ppp_2021_intl_usd
-                              ).toLocaleString()}`
-                            : "—"}
-                        </td>
-
-                        <td className="numeric-cell">
-                          {row
                             ? Math.round(row.population).toLocaleString()
                             : "—"}
                         </td>
@@ -1127,7 +1150,6 @@ function App() {
 
             <div className="table-note">
               <p>{t.tableNote}</p>
-              <p>{t.cagrExplanation}</p>
             </div>
           </section>
 
